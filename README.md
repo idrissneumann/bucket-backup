@@ -14,9 +14,8 @@ You'll find a tutorial on how to use it with ansible on the [comwork cloud docum
 
 * Main repo: https://gitlab.comwork.io/oss/bucket-backup
 * Github mirror: https://github.com/idrissneumann/bucket-backup.git
-* Gitlab mirror: https://gitlab.com/ineumann/bucket-backup.git
+* Gitlab mirror: https://gitlab.com/cwcloudtech/bucket-backup.git
 * Bitbucket mirror: https://bitbucket.org/idrissneumann/bucket-backup.git
-* Froggit mirror: https://lab.frogg.it/ineumann/bucket-backup.git
 
 ## Environment variables
 
