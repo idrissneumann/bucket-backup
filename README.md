@@ -12,7 +12,7 @@ You'll find a tutorial on how to use it with ansible on the [comwork cloud docum
 
 ## Git repositories
 
-* Main repo: https://gitlab.comwork.io/oss/bucket-backup
+* Main repo: https://gitness.cwcloud.tech/oss/bucket-backup
 * Github mirror: https://github.com/idrissneumann/bucket-backup.git
 * Gitlab mirror: https://gitlab.com/cwcloudtech/bucket-backup.git
 * Bitbucket mirror: https://bitbucket.org/idrissneumann/bucket-backup.git
