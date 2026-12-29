@@ -1,15 +1,5 @@
 stages:
-  - publish
   - deliver
-
-mirror:
-  stage: publish
-  script:
-    - setsid ./ci/mirror.sh
-  only:
-    - /^(main.*)$/
-  tags:
-    - mirror
 
 deliver:
   stage: deliver
