@@ -82,6 +82,10 @@ docker run \
   -e MAX_RETENTION="{{ backup_max_retention }}" \
   -e BACKUP_LOCATION="{{ backup_inside_container }}/$BACKUP_ZIP_FILE" \
   -e FILE_NAME="$BACKUP_ZIP_FILE" \
+{% if backup_discord_token | default('') %}
+  -e DISCORD_TOKEN="{{ backup_discord_token }}" \
+  -e DISCORD_USERNAME="{{ backup_discord_username | default('bucket-backup') }}" \
+{% endif %}
   -v "${VOLUME_BACKUP}" \
   ${DOCKER_ENV_OPTS} \
   --rm \
