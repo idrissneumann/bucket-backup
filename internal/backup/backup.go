@@ -13,9 +13,17 @@ import (
 
 	"bucket-backup/internal/config"
 	"bucket-backup/internal/dateformat"
+	"bucket-backup/internal/notify"
 	"bucket-backup/internal/storage"
 	"bucket-backup/internal/target"
 )
+
+// Notifier is told about the backups. Its errors are only logged.
+type Notifier interface {
+	Started(ctx context.Context, b notify.Backup) error
+	Done(ctx context.Context, b notify.Backup, size int64, took time.Duration) error
+	Failed(ctx context.Context, b notify.Backup, reason error) error
+}
 
 // Runner runs the batch once.
 type Runner struct {
@@ -23,6 +31,7 @@ type Runner struct {
 	Now    time.Time
 	Out    io.Writer
 	Err    io.Writer
+	Notifier
 }
 
 // Run handles BUCKET_*, then BUCKET_*_1, BUCKET_*_2... until one is missing. A
@@ -56,6 +65,9 @@ func (r Runner) apply(ctx context.Context, b config.Bucket) error {
 	t := target.Resolve(b.Endpoint, b.Name)
 	client, err := storage.New(t.Endpoint, b.AccessKey, b.SecretKey)
 	if err != nil {
+		if !r.Config.DisableBackup {
+			r.notified(r.Failed(ctx, notice(t, r.path(t)), err))
+		}
 		return r.fail("apply_bucket_backup", err)
 	}
 	var failures []error
@@ -76,15 +88,24 @@ func (r Runner) apply(ctx context.Context, b config.Bucket) error {
 }
 
 func (r Runner) backup(ctx context.Context, client *storage.Client, t target.Target) error {
-	path := t.Path(r.Config.Folder) + "/" + dateformat.Format(r.Now, r.Config.DateFormat) + "." + r.Config.Extension()
+	path, start := r.path(t), time.Now()
 	r.log("bucket_backup", "region=%s, bucket_name=%s, endpoint=%s", t.Region, t.Bucket, t.Endpoint)
 	r.log("bucket_backup", "Copying backup file. %s -> %s", r.Config.Location, path)
+	r.notified(r.Started(ctx, notice(t, path)))
 	size, err := client.Upload(ctx, r.Config.Location, path)
 	if err != nil {
+		// even when the batch is interrupted
+		r.notified(r.Failed(context.WithoutCancel(ctx), notice(t, path), err))
 		return fmt.Errorf("unable to copy %q to %s: %w", r.Config.Location, path, err)
 	}
 	r.log("bucket_backup", "Copied %d bytes", size)
+	r.notified(r.Done(ctx, notice(t, path), size, time.Since(start)))
 	return nil
+}
+
+// path is where the backup of the day goes.
+func (r Runner) path(t target.Target) string {
+	return t.Path(r.Config.Folder) + "/" + dateformat.Format(r.Now, r.Config.DateFormat) + "." + r.Config.Extension()
 }
 
 func (r Runner) clean(ctx context.Context, client *storage.Client, t target.Target) error {
@@ -152,6 +173,17 @@ func datesToKeep(now time.Time, format string, days int) *regexp.Regexp {
 
 func (r Runner) log(step, format string, args ...any) {
 	_, _ = fmt.Fprintf(r.Out, "["+step+"] "+format+"\n", args...)
+}
+
+func notice(t target.Target, path string) notify.Backup {
+	bucket, file, _ := strings.Cut(path, "/")
+	return notify.Backup{Bucket: t.Endpoint + "/" + bucket, File: file}
+}
+
+func (r Runner) notified(err error) {
+	if err != nil {
+		_ = r.fail("notify", err)
+	}
 }
 
 func (r Runner) fail(step string, err error) error {

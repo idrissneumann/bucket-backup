@@ -26,6 +26,9 @@ type Config struct {
 	DisableBackup bool
 	DisableClean  bool
 	FailOnError   bool
+
+	DiscordToken    string
+	DiscordUsername string
 }
 
 // Bucket is one destination: the variables BUCKET_*, or BUCKET_*_<n>.
@@ -54,6 +57,9 @@ func FromEnv() Config {
 		DisableBackup: os.Getenv("DISABLE_BACKUP") != "",
 		DisableClean:  os.Getenv("DISABLE_CLEAN") != "",
 		FailOnError:   os.Getenv("FAIL_ON_ERROR") != "",
+
+		DiscordToken:    os.Getenv("DISCORD_TOKEN"),
+		DiscordUsername: env("DISCORD_USERNAME", "bucket-backup"),
 	}
 }
 

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -16,6 +18,7 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	"bucket-backup/internal/config"
+	"bucket-backup/internal/notify"
 )
 
 var now = time.Date(2026, 3, 2, 3, 0, 0, 0, time.UTC)
@@ -26,6 +29,35 @@ type bench struct {
 	s3     *minio.Client
 	bucket string
 	stderr bytes.Buffer
+	notices
+}
+
+// notices records what the notifier is told. It always fails: it must not
+// change anything to the backup.
+type notices []string
+
+var errNotifier = errors.New("notifier down")
+
+func (n *notices) Started(_ context.Context, b notify.Backup) error {
+	*n = append(*n, "started "+b.Bucket+"/"+b.File)
+	return errNotifier
+}
+
+func (n *notices) Done(_ context.Context, b notify.Backup, size int64, _ time.Duration) error {
+	*n = append(*n, fmt.Sprintf("done %s/%s %d", b.Bucket, b.File, size))
+	return errNotifier
+}
+
+func (n *notices) Failed(_ context.Context, b notify.Backup, _ error) error {
+	*n = append(*n, "failed "+b.Bucket+"/"+b.File)
+	return errNotifier
+}
+
+func (b *bench) expectNotices(want ...string) {
+	b.Helper()
+	if !slices.Equal(b.notices, want) {
+		b.Errorf("notices: %q, want %q", b.notices, want)
+	}
 }
 
 func newBench(t *testing.T) *bench {
@@ -79,7 +111,7 @@ func (b *bench) put(keys ...string) {
 }
 
 func (b *bench) run() error {
-	return Runner{Config: config.FromEnv(), Now: now, Out: b.Output(), Err: io.MultiWriter(b.Output(), &b.stderr)}.Run(context.Background())
+	return Runner{Config: config.FromEnv(), Now: now, Out: b.Output(), Err: io.MultiWriter(b.Output(), &b.stderr), Notifier: &b.notices}.Run(context.Background())
 }
 
 func (b *bench) expect(want ...string) {
@@ -109,6 +141,8 @@ func TestBackupCanBeRestored(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.expect("backup-data/2026-03-02.gz")
+	path := os.Getenv("BUCKET_ENDPOINT") + "/" + b.bucket + "/backup-data/2026-03-02.gz"
+	b.expectNotices("started "+path, fmt.Sprintf("done %s %d", path, len(content)))
 	o, err := b.s3.GetObject(t.Context(), b.bucket, "backup-data/2026-03-02.gz", minio.GetObjectOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -180,6 +214,7 @@ func TestFlagsAreOnWithAnyValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.expect(old...)
+	b.expectNotices()
 }
 
 func TestSeveralBuckets(t *testing.T) {
@@ -197,6 +232,9 @@ func TestSeveralBuckets(t *testing.T) {
 		t.Errorf("the failure of the first bucket isn't reported: %v", err)
 	}
 	b.expect("second/backup-data/2026-03-02.zip")
+	host := os.Getenv("BUCKET_ENDPOINT_1") + "/"
+	first, second := host+"missing-bucket/backup-data/2026-03-02.zip", host+b.bucket+"/second/backup-data/2026-03-02.zip"
+	b.expectNotices("started "+first, "failed "+first, "started "+second, "done "+second+" 10")
 }
 
 func TestFailedBackup(t *testing.T) {

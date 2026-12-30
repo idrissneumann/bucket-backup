@@ -59,6 +59,15 @@ The clean step removes everything in `BACKUP_FOLDER`, except:
 
 So don't put anything else in this folder.
 
+## Discord notifications
+
+* `DISCORD_TOKEN` (optional): token of a Discord webhook, the part after `https://discord.com/api/webhooks/` (`{id}/{token}`). Disabled when it's empty (default) or `changeit`
+* `DISCORD_USERNAME` (optional): the name of the author of the messages. Default: `bucket-backup`
+
+For each bucket, there is a message with the address of the bucket when the backup starts, then another one when it's done, with its size and its duration, or when it failed, with the reason. A problem with Discord is only logged: the backup goes on.
+
+With the ansible role, set `backup_discord_token` and, optionally, `backup_discord_username`.
+
 ## Commands
 
 The container runs the backup, then the clean step. Two commands run only one of them, and always exit with `1` when it fails:

@@ -10,6 +10,7 @@ import (
 
 	"bucket-backup/internal/backup"
 	"bucket-backup/internal/config"
+	"bucket-backup/internal/notify"
 )
 
 // New returns the root command. Without any subcommand, it's the batch of the
@@ -71,7 +72,7 @@ func New(version string) *cobra.Command {
 type reported struct{ error }
 
 func run(cmd *cobra.Command, cfg config.Config) error {
-	r := backup.Runner{Config: cfg, Now: time.Now(), Out: cmd.OutOrStdout(), Err: cmd.ErrOrStderr()}
+	r := backup.Runner{Config: cfg, Now: time.Now(), Out: cmd.OutOrStdout(), Err: cmd.ErrOrStderr(), Notifier: notify.New(cfg.DiscordToken, cfg.DiscordUsername)}
 	if err := r.Run(cmd.Context()); err != nil {
 		return reported{err}
 	}
