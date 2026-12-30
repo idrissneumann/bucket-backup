@@ -1,10 +1,7 @@
-version: "3.3"
-
-services: 
+services:
   bucket-backup:
     image: comworkio/bucket-backup:latest
-    build: 
+    build:
       context: .
       dockerfile: Dockerfile
-      args:
-        - MC_VERSION=RELEASE.2022-09-16T09-16-47Z
+      target: cli

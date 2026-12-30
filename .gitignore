@@ -63,7 +63,6 @@ local.properties
 *.rpm
 *.zip
 
-target/
 hs_err_pid*.log
 
 *.workspace
@@ -73,6 +72,9 @@ hs_err_pid*.log
 
 .env
 
-# test script
-test.sh
 
+
+# Go
+/bucket-backup
+*.test
+*.out

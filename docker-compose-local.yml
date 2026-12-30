@@ -1,0 +1,25 @@
+# The checks of the CI: ./ci/lint.sh and ./ci/test.sh
+services:
+  bucket-backup-linter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: linter
+  bucket-backup-tests:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: unit_tests
+    environment:
+      S3_TEST_ENDPOINT: http://bucket-backup-s3:8333
+      S3_TEST_ACCESS_KEY: test-access-key
+      S3_TEST_SECRET_KEY: test-secret-key
+    depends_on:
+      - bucket-backup-s3
+  # a throwaway object storage
+  bucket-backup-s3:
+    image: chrislusf/seaweedfs:4.59
+    command: server -s3 -dir=/data -ip.bind=0.0.0.0
+    environment:
+      AWS_ACCESS_KEY_ID: test-access-key
+      AWS_SECRET_ACCESS_KEY: test-secret-key

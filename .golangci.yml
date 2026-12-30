@@ -1,0 +1,10 @@
+version: "2"
+linters:
+  enable:
+    - gosec
+    - misspell
+    - revive
+    - unconvert
+formatters:
+  enable:
+    - gofmt
