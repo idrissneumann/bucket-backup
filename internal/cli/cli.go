@@ -72,7 +72,7 @@ func New(version string) *cobra.Command {
 type reported struct{ error }
 
 func run(cmd *cobra.Command, cfg config.Config) error {
-	r := backup.Runner{Config: cfg, Now: time.Now(), Out: cmd.OutOrStdout(), Err: cmd.ErrOrStderr(), Notifier: notify.New(cfg.DiscordToken, cfg.DiscordUsername)}
+	r := backup.Runner{Config: cfg, Now: time.Now(), Out: cmd.OutOrStdout(), Err: cmd.ErrOrStderr(), Notifier: notify.New(cfg.DiscordToken, cfg.DiscordUsername, cfg.SlackToken)}
 	if err := r.Run(cmd.Context()); err != nil {
 		return reported{err}
 	}

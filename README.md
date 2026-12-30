@@ -59,14 +59,17 @@ The clean step removes everything in `BACKUP_FOLDER`, except:
 
 So don't put anything else in this folder.
 
-## Discord notifications
+## Discord and Slack notifications
 
 * `DISCORD_TOKEN` (optional): token of a Discord webhook, the part after `https://discord.com/api/webhooks/` (`{id}/{token}`). Disabled when it's empty (default) or `changeit`
-* `DISCORD_USERNAME` (optional): the name of the author of the messages. Default: `bucket-backup`
+* `DISCORD_USERNAME` (optional): the name of the author of the messages on Discord. Default: `bucket-backup`
+* `SLACK_TOKEN` (optional): token of a Slack incoming webhook, the part after `https://hooks.slack.com/services/` (`T.../B.../...`). Disabled when it's empty (default) or `changeit`
 
-For each bucket, there is a message with the address of the bucket when the backup starts, then another one when it's done, with its size and its duration, or when it failed, with the reason. A problem with Discord is only logged: the backup goes on.
+They're independent: with both, each message goes to Discord and to Slack.
 
-With the ansible role, set `backup_discord_token` and, optionally, `backup_discord_username`.
+For each bucket, there is a message with the address of the bucket when the backup starts, then another one when it's done, with its size and its duration, or when it failed, with the reason. A problem with Discord or Slack is only logged: the backup goes on.
+
+With the ansible role, set `backup_discord_token` (and, optionally, `backup_discord_username`), `backup_slack_token`, or both.
 
 ## Commands
 

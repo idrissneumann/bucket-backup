@@ -29,6 +29,7 @@ type Config struct {
 
 	DiscordToken    string
 	DiscordUsername string
+	SlackToken      string
 }
 
 // Bucket is one destination: the variables BUCKET_*, or BUCKET_*_<n>.
@@ -60,6 +61,7 @@ func FromEnv() Config {
 
 		DiscordToken:    os.Getenv("DISCORD_TOKEN"),
 		DiscordUsername: env("DISCORD_USERNAME", "bucket-backup"),
+		SlackToken:      os.Getenv("SLACK_TOKEN"),
 	}
 }
 

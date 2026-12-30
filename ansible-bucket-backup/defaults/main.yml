@@ -13,3 +13,5 @@ backup_date_format: "+%F"
 # optional Discord messages of the backups: the token of a webhook, <id>/<token> (empty: no message)
 backup_discord_token: ""
 backup_discord_username: bucket-backup
+# optional Slack messages, with or without the Discord ones: the token of an incoming webhook, T.../B.../... (empty: no message)
+backup_slack_token: ""

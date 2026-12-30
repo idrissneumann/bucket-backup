@@ -86,6 +86,9 @@ docker run \
   -e DISCORD_TOKEN="{{ backup_discord_token }}" \
   -e DISCORD_USERNAME="{{ backup_discord_username | default('bucket-backup') }}" \
 {% endif %}
+{% if backup_slack_token | default('') %}
+  -e SLACK_TOKEN="{{ backup_slack_token }}" \
+{% endif %}
   -v "${VOLUME_BACKUP}" \
   ${DOCKER_ENV_OPTS} \
   --rm \
