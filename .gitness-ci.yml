@@ -1,12 +1,51 @@
 stages:
+  - test
   - deliver
 
-deliver:
-  stage: deliver
+lint:
+  stage: test
   script:
-    - setsid ./ci/docker-deliver.sh "bucket-backup" "2.11"
+    - setsid ./ci/lint.sh
   only:
     refs:
       - /^(main.*)$/
+      - merge_requests
+    changes: &build_trigger
+      - .gitness-ci.yml
+      - .golangci.yml
+      - main.go
+      - go.mod
+      - go.sum
+      - internal/**/*
+      - ci/**/*
+      - docker-compose-build-x86.yml
+      - docker-compose-local.yml
+      - Dockerfile
+      - VERSION
+  tags:
+    - imagesbuilder
+
+unit_test:
+  stage: test
+  script:
+    - setsid ./ci/test.sh
+  only:
+    refs:
+      - /^(main.*)$/
+      - merge_requests
+    changes: *build_trigger
+  tags:
+    - imagesbuilder
+
+# Once the pipeline is all green, the GitOps bump rules of the project on Gitness set the version
+# of the VERSION file in the infrastructure repositories
+build_x86:
+  stage: deliver
+  script:
+    - setsid ./ci/docker-deliver.sh "x86" "bucket-backup"
+  only:
+    refs:
+      - /^(main.*)$/
+    changes: *build_trigger
   tags:
     - imagesbuilder
