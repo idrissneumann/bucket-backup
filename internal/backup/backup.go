@@ -103,9 +103,17 @@ func (r Runner) backup(ctx context.Context, client *storage.Client, t target.Tar
 	return nil
 }
 
-// path is where the backup of the day goes.
+// path is where the backup of the day goes. With a time in DATE_FORMAT, it's
+// the one of the file when its name has it, rather than the one of the upload.
 func (r Runner) path(t target.Target) string {
-	return t.Path(r.Config.Folder) + "/" + dateformat.Format(r.Now, r.Config.DateFormat) + "." + r.Config.Extension()
+	date := dateformat.Format(r.Now, r.Config.DateFormat)
+	if dateformat.HasClock(r.Config.DateFormat) {
+		days, _ := r.Config.Retention()
+		if m := datesToKeep(r.Now, days, r.Config.DateFormat).FindStringSubmatch(r.Config.FileName); m != nil {
+			date = m[2]
+		}
+	}
+	return t.Path(r.Config.Folder) + "/" + date + "." + r.Config.Extension()
 }
 
 func (r Runner) clean(ctx context.Context, client *storage.Client, t target.Target) error {
@@ -117,8 +125,9 @@ func (r Runner) clean(ctx context.Context, client *storage.Client, t target.Targ
 	if err != nil {
 		return err
 	}
-	kept := datesToKeep(r.Now, r.Config.DateFormat, days)
-	r.log("clean_backups", "Deleting data older than %s", dateformat.Format(r.Now.AddDate(0, 0, -days), r.Config.DateFormat))
+	// the last two: a new DATE_FORMAT doesn't remove the recent backups
+	kept := datesToKeep(r.Now, days, r.Config.DateFormat, dateformat.Default, dateformat.Gitness)
+	r.log("clean_backups", "Deleting data older than %s", dateformat.Format(r.Now.AddDate(0, 0, -days), dateformat.Default))
 	r.log("clean_backups", "region=%s, bucket_name=%s, endpoint=%s", t.Region, t.Bucket, t.Endpoint)
 
 	folders := []string{t.Path(r.Config.Folder)}
@@ -161,12 +170,15 @@ func (r Runner) cleanFolder(ctx context.Context, client *storage.Client, folder 
 }
 
 // datesToKeep matches the keys which have a kept date as a whole word, today
-// included. A dot of the format matches any character, like the grep of 2.x.
-func datesToKeep(now time.Time, format string, days int) *regexp.Regexp {
-	dates := make([]string, 0, days+1)
+// included, in one of the formats. A dot of the format matches any character,
+// like the grep of 2.x.
+func datesToKeep(now time.Time, days int, formats ...string) *regexp.Regexp {
+	dates := make([]string, 0, (days+1)*len(formats))
 	for i := 0; i <= days; i++ {
-		date := regexp.QuoteMeta(dateformat.Format(now.AddDate(0, 0, -i), format))
-		dates = append(dates, strings.ReplaceAll(date, `\.`, `.`))
+		for _, format := range formats {
+			date := dateformat.DayPattern(now.AddDate(0, 0, -i), format)
+			dates = append(dates, strings.ReplaceAll(date, `\.`, `.`))
+		}
 	}
 	return regexp.MustCompile(`(^|\W)(` + strings.Join(dates, "|") + `)(\W|$)`)
 }

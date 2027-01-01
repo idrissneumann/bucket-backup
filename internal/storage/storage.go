@@ -26,6 +26,10 @@ var contentTypes = map[string]string{
 	".zip": "application/zip",
 }
 
+// maxParts is how many parts an upload can have on Scaleway: AWS and the
+// library go up to 10000. The parts grow with the file instead.
+const maxParts = 1000
+
 // Client reads and writes objects, whose paths are <bucket>/<key>.
 type Client struct {
 	s3 *minio.Client
@@ -40,6 +44,8 @@ func New(endpoint, accessKey, secretKey string) (*Client, error) {
 	s3, err := minio.New(u.Host, &minio.Options{
 		Creds:  credentials.NewStaticV4(accessKey, secretKey, ""),
 		Secure: u.Scheme == "https",
+
+		UploadLimits: &minio.UploadLimits{MaxPartsCount: maxParts},
 	})
 	if err != nil {
 		return nil, err

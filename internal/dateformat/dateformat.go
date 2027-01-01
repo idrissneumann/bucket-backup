@@ -4,6 +4,7 @@ package dateformat
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +12,10 @@ import (
 
 // Default is the format used without any DATE_FORMAT: 2026-12-30.
 const Default = "+%F"
+
+// Gitness is the format of the date in the names of the backups of Gitness:
+// gitness-xxxxxxxx-20261230T030000Z.tar.gz.
+const Gitness = "+%Y%m%dT%H%M%SZ"
 
 // composites are the specifiers which stand for other ones.
 var composites = map[byte]string{
@@ -24,14 +29,51 @@ var composites = map[byte]string{
 	'X': "%H:%M:%S",
 }
 
+// clocks are the specifiers which change during the day, and what they match.
+var clocks = map[byte]string{
+	'H': ` *\d+`,
+	'I': ` *\d+`,
+	'k': ` *\d+`,
+	'l': ` *\d+`,
+	'M': ` *\d+`,
+	'N': `\d+`,
+	'p': `(?i:[ap]m)`,
+	'P': `(?i:[ap]m)`,
+	's': `\d+`,
+	'S': ` *\d+`,
+}
+
 // Format renders t like `date "+..."`. The leading + is optional, and an
 // unknown specifier is kept as it is.
 func Format(t time.Time, format string) string {
+	return render(t, format, false)
+}
+
+// DayPattern is a regular expression which matches the dates of the whole day
+// of t, whatever their time.
+func DayPattern(t time.Time, format string) string {
+	return render(t, format, true)
+}
+
+// HasClock tells whether the date changes during the day.
+func HasClock(format string) bool {
+	noon := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	return DayPattern(noon, format) != regexp.QuoteMeta(Format(noon, format))
+}
+
+// render gives the date, or the regular expression of its day.
+func render(t time.Time, format string, day bool) string {
+	literal := func(s string) string {
+		if day {
+			return regexp.QuoteMeta(s)
+		}
+		return s
+	}
 	format = strings.TrimPrefix(format, "+")
 	var out strings.Builder
 	for i := 0; i < len(format); i++ {
 		if format[i] != '%' {
-			out.WriteByte(format[i])
+			out.WriteString(literal(format[i : i+1]))
 			continue
 		}
 		start := i
@@ -54,18 +96,28 @@ func Format(t time.Time, format string) string {
 			colons++
 		}
 		if i == len(format) {
-			out.WriteString(format[start:])
+			out.WriteString(literal(format[start:]))
 			break
+		}
+		if day {
+			if clock, ok := clocks[format[i]]; ok {
+				out.WriteString(clock)
+				continue
+			}
+			if sub, ok := composites[format[i]]; ok && HasClock(sub) {
+				out.WriteString("(?i:" + render(t, sub, true) + ")")
+				continue
+			}
 		}
 		value, known := specifier(t, format[i], flag, width, colons)
 		if !known {
-			out.WriteString(format[start : i+1])
+			out.WriteString(literal(format[start : i+1]))
 			continue
 		}
 		if upper {
 			value = strings.ToUpper(value)
 		}
-		out.WriteString(value)
+		out.WriteString(literal(value))
 	}
 	return out.String()
 }

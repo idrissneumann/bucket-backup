@@ -1,6 +1,7 @@
 package dateformat
 
 import (
+	"regexp"
 	"testing"
 	"time"
 )
@@ -24,6 +25,25 @@ func TestFormatLikeGNUDate(t *testing.T) {
 	} {
 		if got := Format(now, format); got != want {
 			t.Errorf("Format(%q) = %q, want %q", format, got, want)
+		}
+	}
+}
+
+func TestDayPattern(t *testing.T) {
+	day := time.Date(2026, 1, 4, 23, 59, 59, 0, time.UTC)
+	for format, clock := range map[string]bool{
+		"+%F": false, "+%Y%m%d": false, "db.(%d) 100%%": false, "+%Q|%": false,
+		Gitness: true, "+%c": true, "+%^c": true, "+%F_%r": true, "+%F %_H:%M %P": true, "+%F-%3N": true,
+	} {
+		if HasClock(format) != clock {
+			t.Errorf("HasClock(%q) = %t", format, !clock)
+		}
+		pattern := regexp.MustCompile("^" + DayPattern(day, format) + "$")
+		if date := Format(day.Add(-17*time.Hour), format); !pattern.MatchString(date) {
+			t.Errorf("%q: %s doesn't match %q, of the same day", format, pattern, date)
+		}
+		if date := Format(day.Add(time.Second), format); pattern.MatchString(date) != (format == "+%Q|%") {
+			t.Errorf("%q: %s matches %q, of the next day", format, pattern, date)
 		}
 	}
 }

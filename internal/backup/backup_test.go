@@ -171,6 +171,30 @@ func TestCleanKeepsTheRetention(t *testing.T) {
 	b.expect(append(kept, "backup-data/2026-03-02.zip")...)
 }
 
+func TestDateFormatOfGitness(t *testing.T) {
+	for name, want := range map[string]string{
+		"gitness-zrapbe7v-20260302T011525Z.tar.gz": "20260302T011525Z.gz",
+		"gitness-zrapbe7v-20260301T235959Z.tar.gz": "20260301T235959Z.gz",
+		"dump.zip": "20260302T030000Z.zip",
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBench(t)
+			t.Setenv("DATE_FORMAT", "+%Y%m%dT%H%M%SZ")
+			t.Setenv("FILE_NAME", name)
+			kept := []string{
+				"backup-data/20260228T000000Z.gz", "backup-data/gitness-abcdefgh-20260301T101112Z.tar.gz",
+				"backup-data/2026-03-01.gz", // from before DATE_FORMAT
+			}
+			b.put(kept...)
+			b.put("backup-data/20260227T235959Z.gz", "backup-data/gitness-abcdefgh-20260227T101112Z.tar.gz", "backup-data/2026-02-27.gz")
+			if err := b.run(); err != nil {
+				t.Fatal(err)
+			}
+			b.expect(append(kept, "backup-data/"+want)...)
+		})
+	}
+}
+
 func TestCleanNeverRemovesALonelyBackup(t *testing.T) {
 	b := newBench(t)
 	t.Setenv("DISABLE_BACKUP", "1")

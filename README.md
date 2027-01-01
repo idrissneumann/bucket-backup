@@ -19,7 +19,7 @@ You'll find a tutorial on how to use it with ansible on the [comwork cloud docum
 ## Environment variables
 
 * `BACKUP_LOCATION`: path to the file to back up (if it's a folder, archive it and compress it before with `zip`, `tar` or `gzip`)
-* `FILE_NAME`: basename of the file to back up. Only its extension is used, for the name of the backup
+* `FILE_NAME`: basename of the file to back up. Its extension is used for the name of the backup, and its date when `DATE_FORMAT` has a time ([see below](#date-with-a-time))
 * `BUCKET_ENDPOINT`: bucket endpoint url: `https://host` or `http://host:port`
 * `BUCKET_ACCESS_KEY`: bucket access key
 * `BUCKET_SECRET_KEY`: bucket secret key
@@ -32,6 +32,8 @@ You'll find a tutorial on how to use it with ansible on the [comwork cloud docum
 * `FAIL_ON_ERROR` (optional): if set, whatever the value, exit with `1` when something failed, and don't clean a bucket whose backup failed. By default the errors are only logged, and the exit code is `0`
 
 The backup is written in `<bucket>/<BACKUP_FOLDER>/<date>.<extension>`, such as `my-bucket/backup-data/2026-12-30.zip`.
+
+The file can be larger than 16 GB on the providers which limit an upload to 1000 parts, such as Scaleway: the parts grow with it. One part is kept in memory (i.e: 100 MB for a file of 100 GB).
 
 You can upload to several buckets using an increment suffix (the suffixes must be consecutive and start from `1`):
 * `BUCKET_ENDPOINT_1`, `BUCKET_ACCESS_KEY_1`, `BUCKET_SECRET_KEY_1`, `BUCKET_NAME_1`
@@ -49,11 +51,17 @@ On Scaleway and OVH, the endpoint can have the name of the bucket. It's rewritte
 
 Any other endpoint is called as it is, and needs `BUCKET_NAME`.
 
+### Date with a time
+
+`DATE_FORMAT` can have a time. Then the date of `FILE_NAME` is used when it has one in this format, and the time of the upload otherwise.
+
+For the backups of [Gitness](https://www.gitness.tech), such as `gitness-xxxxxxxx-20261230T030000Z.tar.gz`, use `DATE_FORMAT=+%Y%m%dT%H%M%SZ`: the backup is written in `my-bucket/backup-data/20261230T030000Z.gz`. With the ansible role, it's `backup_bucket_date_format`.
+
 ### What is cleaned
 
 The clean step removes everything in `BACKUP_FOLDER`, except:
 
-* the objects whose name has the date of today or of one of the last `MAX_RETENTION` days, as a whole word: `db-2026-12-30.zip` but not `2026-12-30_db.zip`
+* the objects whose name has the date of today or of one of the last `MAX_RETENTION` days, as a whole word: `db-2026-12-30.zip` but not `2026-12-30_db.zip`. The date is in the format of `DATE_FORMAT`, whatever its time, in the default one or in the one of Gitness: changing `DATE_FORMAT` doesn't remove the recent backups. With `%s` (the seconds since 1970), nothing expires
 * the objects whose name has a space
 * the last object of the folder, even expired
 
